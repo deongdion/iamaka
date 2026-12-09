@@ -3,7 +3,10 @@ from __future__ import annotations
 import os
 from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Union
 
+import shutil
+
 from ._runtime import Session, Sidecar, Unsupported, IamakaError, connect, current_triple, resolve_binary
+from ._runtime.binary import cache_root
 
 from ._meta import BINARY_VERSION, BUNDLE, CLIENT_VERSION, SCHEMA_HASH, SHA256, TARGET
 from .types import *
@@ -33,6 +36,39 @@ def binary_path() -> str:
     return resolve_binary(package_dir=os.path.dirname(__file__), sha256=digest)
 
 
+# A profile library ships inside the package (iamaka/_workspace/profiles/,
+# captured with `wre sandbox capture`) so AkamaiConfig(profile=...) /
+# random_profile=True work out of the box instead of silently falling back
+# to the single built-in device. The client binary also writes diagnostics
+# under whatever root it's given, so that root must not be the read-only
+# package install - it's copied once into the user's cache dir instead,
+# and only applied when the caller hasn't already set IAMAKA_ROOT themselves
+# (env var, or an explicit env= to open()).
+_BUNDLED_PROFILES = os.path.join(os.path.dirname(__file__), "_workspace", "profiles")
+
+
+def _default_root() -> str:
+    root = os.path.join(cache_root(), "workspace")
+    dest = os.path.join(root, "profiles")
+    try:
+        os.makedirs(dest, exist_ok=True)
+        for name in os.listdir(_BUNDLED_PROFILES):
+            target = os.path.join(dest, name)
+            if not os.path.exists(target):
+                shutil.copyfile(os.path.join(_BUNDLED_PROFILES, name), target)
+    except OSError:
+        pass  # best effort - falls back to the single built-in device
+    return root
+
+
+def _merge_env(user_env: Optional[Mapping[str, str]]) -> Dict[str, str]:
+    merged = dict(os.environ)
+    merged.setdefault("IAMAKA_ROOT", _default_root())
+    if user_env:
+        merged.update(user_env)
+    return merged
+
+
 class AkamaiClient:
     def __init__(self, sidecar: Sidecar, session: Session, owned: bool = False) -> None:
         self.sidecar = sidecar
@@ -45,7 +81,7 @@ class AkamaiClient:
         sidecar = connect(
             binary=binary or binary_path(),
             args=args,
-            env=env,
+            env=_merge_env(env),
             cwd=cwd,
             stderr=stderr,
             on_event=on_event,

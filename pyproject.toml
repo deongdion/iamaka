@@ -19,5 +19,5 @@ packages = ["iamaka", "iamaka._runtime"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-"iamaka" = ["py.typed", "bin/*/*"]
+"iamaka" = ["py.typed", "bin/*/*", "_workspace/profiles/*"]
 "iamaka._runtime" = ["py.typed"]

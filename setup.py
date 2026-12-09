@@ -24,6 +24,6 @@ if PLAT:
 
 setup(
     packages=["iamaka", "iamaka._runtime"],
-    package_data={"iamaka": ["py.typed", "bin/*/*"], "iamaka._runtime": ["py.typed"]},
+    package_data={"iamaka": ["py.typed", "bin/*/*", "_workspace/profiles/*"], "iamaka._runtime": ["py.typed"]},
     cmdclass=cmdclass,
 )
