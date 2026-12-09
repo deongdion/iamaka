@@ -1,22 +1,34 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Union
 
-from wre_runtime import Session, Sidecar, Unsupported, WreError, connect, current_triple, resolve_binary
+from ._runtime import Session, Sidecar, Unsupported, IamakaError, connect, current_triple, resolve_binary
 
 from ._meta import BINARY_VERSION, BUNDLE, CLIENT_VERSION, SCHEMA_HASH, SHA256, TARGET
 from .types import *
 from . import types as _types
 
+
+def _params(value: Any) -> Dict[str, Any]:
+    """Accept either a plain dict or one of the dataclasses in ``types.py``
+    (anything with a ``to_dict()``) and return a plain dict for the wire.
+    ``None`` becomes ``{}``."""
+    if value is None:
+        return {}
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        return to_dict()
+    return dict(value)
+
 def binary_path() -> str:
-    if os.environ.get("WRE_BINARY"):
+    if os.environ.get("IAMAKA_BINARY"):
         return resolve_binary()
 
     triple = current_triple()
     digest = SHA256.get(triple)
     if digest is None:
-        raise Unsupported("this package ships no binary for " + triple + ", set WRE_BINARY to a wred you built")
+        raise Unsupported("this package ships no binary for " + triple + ", set IAMAKA_BINARY to a client binary you built")
 
     return resolve_binary(package_dir=os.path.dirname(__file__), sha256=digest)
 
@@ -29,7 +41,7 @@ class AkamaiClient:
         self._closed = False
 
     @classmethod
-    def open(cls, config: Optional["AkamaiConfig"] = None, binary: Optional[str] = None, args: Sequence[str] = (), env: Optional[Mapping[str, str]] = None, cwd: Optional[str] = None, stderr: str = "ignore", on_event: Optional[Callable[[int, str, dict], None]] = None, check_schema: bool = True, startup_timeout: float = 30.0) -> "AkamaiClient":
+    def open(cls, config: Union["AkamaiConfig", Dict[str, Any], None] = None, binary: Optional[str] = None, args: Sequence[str] = (), env: Optional[Mapping[str, str]] = None, cwd: Optional[str] = None, stderr: str = "ignore", on_event: Optional[Callable[[int, str, dict], None]] = None, check_schema: bool = True, startup_timeout: float = 30.0) -> "AkamaiClient":
         sidecar = connect(
             binary=binary or binary_path(),
             args=args,
@@ -42,7 +54,7 @@ class AkamaiClient:
         )
 
         try:
-            session = sidecar.open(TARGET, dict(config or {}))
+            session = sidecar.open(TARGET, _params(config))
         except BaseException:
             sidecar.close()
             raise
@@ -50,51 +62,51 @@ class AkamaiClient:
         return cls(sidecar, session, owned=True)
 
     @classmethod
-    def attach(cls, sidecar: Sidecar, config: Optional["AkamaiConfig"] = None) -> "AkamaiClient":
-        session = sidecar.open(TARGET, dict(config or {}))
+    def attach(cls, sidecar: Sidecar, config: Union["AkamaiConfig", Dict[str, Any], None] = None) -> "AkamaiClient":
+        session = sidecar.open(TARGET, _params(config))
         return cls(sidecar, session, owned=False)
 
-    def info(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Info":
+    def info(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
         return self.session.call("info", {}, deadline=deadline, on_event=on_event)
 
-    def discover(self, params: "DiscoverInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Discovered":
-        return self.session.call("discover", dict(params), deadline=deadline, on_event=on_event)
+    def discover(self, params: Union["DiscoverInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("discover", _params(params), deadline=deadline, on_event=on_event)
 
-    def solve(self, params: "SolveInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Solved":
-        return self.session.call("solve", dict(params), deadline=deadline, on_event=on_event)
+    def solve(self, params: Union["SolveInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("solve", _params(params), deadline=deadline, on_event=on_event)
 
-    def payload(self, params: "PayloadInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Payload":
-        return self.session.call("payload", dict(params), deadline=deadline, on_event=on_event)
+    def payload(self, params: Union["PayloadInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("payload", _params(params), deadline=deadline, on_event=on_event)
 
-    def post(self, params: "PostInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Posted":
-        return self.session.call("post", dict(params), deadline=deadline, on_event=on_event)
+    def post(self, params: Union["PostInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("post", _params(params), deadline=deadline, on_event=on_event)
 
-    def request(self, params: "RequestInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Answered":
-        return self.session.call("request", dict(params), deadline=deadline, on_event=on_event)
+    def request(self, params: Union["RequestInput", Dict[str, Any]], deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("request", _params(params), deadline=deadline, on_event=on_event)
 
-    def relay(self, params: "RelayInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Relayed":
-        return self.session.call("relay", dict(params), deadline=deadline, on_event=on_event)
+    def relay(self, params: Union["RelayInput", Dict[str, Any]], deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("relay", _params(params), deadline=deadline, on_event=on_event)
 
-    def page(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "PageState":
+    def page(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
         return self.session.call("page", {}, deadline=deadline, on_event=on_event)
 
-    def cookies(self, params: "CookiesInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Cookies":
-        return self.session.call("cookies", dict(params), deadline=deadline, on_event=on_event)
+    def cookies(self, params: Union["CookiesInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("cookies", _params(params), deadline=deadline, on_event=on_event)
 
-    def pow(self, params: "PowInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "PowAnswer":
-        return self.session.call("pow", dict(params), deadline=deadline, on_event=on_event)
+    def pow(self, params: Union["PowInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("pow", _params(params), deadline=deadline, on_event=on_event)
 
-    def pixel(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Pixel":
+    def pixel(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
         return self.session.call("pixel", {}, deadline=deadline, on_event=on_event)
 
-    def script(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Script":
+    def script(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
         return self.session.call("script", {}, deadline=deadline, on_event=on_event)
 
-    def eval(self, params: "EvalInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Evaluated":
-        return self.session.call("eval", dict(params), deadline=deadline, on_event=on_event)
+    def eval(self, params: Union["EvalInput", Dict[str, Any]], deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("eval", _params(params), deadline=deadline, on_event=on_event)
 
-    def reset(self, params: "ResetInput", deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Reset":
-        return self.session.call("reset", dict(params), deadline=deadline, on_event=on_event)
+    def reset(self, params: Union["ResetInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
+        return self.session.call("reset", _params(params), deadline=deadline, on_event=on_event)
 
     def warmup(self) -> Any:
         return self.session.warmup()
@@ -129,4 +141,4 @@ def open_client(config: Optional["AkamaiConfig"] = None, **kwargs: Any) -> Akama
     return AkamaiClient.open(config, **kwargs)
 
 
-__all__ = ["AkamaiClient", "open_client", "binary_path", "WreError", "TARGET", "BUNDLE", "CLIENT_VERSION", "BINARY_VERSION", "SCHEMA_HASH"] + list(_types.__all__)
+__all__ = ["AkamaiClient", "open_client", "binary_path", "IamakaError", "TARGET", "BUNDLE", "CLIENT_VERSION", "BINARY_VERSION", "SCHEMA_HASH"] + list(_types.__all__)

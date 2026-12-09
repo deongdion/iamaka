@@ -25,7 +25,7 @@ for row in "${targets[@]}"; do
   chmod +x "$here/$package/bin/$triple/"*
 
   echo "building wheel for $triple as $tag"
-  WRE_WHEEL_PLATFORM="$tag" python3 -m build --wheel --outdir "$here/dist" "$here"
+  IAMAKA_WHEEL_PLATFORM="$tag" python3 -m build --wheel --outdir "$here/dist" "$here"
 done
 
 rm -rf "$here/$package/bin" "$here/build" "$here"/*.egg-info

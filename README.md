@@ -1,13 +1,13 @@
 # iamaka
 
-Generated client for the `akamai` target. It drives a `wred` sidecar over a pipe.
+Generated client for the `akamai` target. It drives a `client` sidecar binary over a pipe.
 
 Runs an Akamai Bot Manager sensor headlessly and carries the session it produces.
 
 > Renamed Python client generated from the `akamai` target of
 > [proofofbots/web-re-toolkit](https://github.com/proofofbots/web-re-toolkit) (MIT licensed).
 > All of the actual work — running the vendor's own sensor script in a V8 sandbox, the
-> TLS/HTTP2 fingerprint, the device profile — happens in that project's `wred` binary;
+> TLS/HTTP2 fingerprint, the device profile — happens in that project's sidecar binary (built locally and renamed here to `client.exe`/`client`);
 > this package is the thin Python binding to it, renamed and republished here.
 
 ## Install
@@ -16,7 +16,7 @@ Runs an Akamai Bot Manager sensor headlessly and carries the session it produces
 pip install iamaka
 ```
 
-The wheel for your platform carries the binary. Set `WRE_BINARY` to an absolute path to run a local build instead.
+The wheel for your platform carries the binary. Set `IAMAKA_BINARY` to an absolute path to run a local build instead.
 
 ## Use
 
@@ -30,7 +30,7 @@ with AkamaiClient.open() as client:
 
 The client owns one session, which owns the mounted realm. Keep it open and reuse it rather than opening one per call.
 
-For asyncio, wrap the calls with `asyncio.to_thread`, or use `wre_runtime.aio.AsyncSidecar` and attach with `AkamaiClient.attach`.
+For asyncio, wrap the calls with `asyncio.to_thread`, or use `iamaka._runtime.aio.AsyncSidecar` and attach with `AkamaiClient.attach`.
 
 ## How a run works
 
@@ -382,7 +382,7 @@ Returns:
 
 ## Deadlines
 
-Every op takes `deadline`, in seconds. Past it the call fails with `wre_runtime.Timeout` and the work stops inside the sidecar.
+Every op takes `deadline`, in seconds. Past it the call fails with `iamaka Timeout` and the work stops inside the sidecar.
 
 ```python
 client.solve({"url": "https://example.com", "rounds": 1}, deadline=180)
@@ -390,13 +390,13 @@ client.solve({"url": "https://example.com", "rounds": 1}, deadline=180)
 
 ## Errors
 
-Every failure raises a subclass of `wre_runtime.WreError`: `BadInput`, `Unsupported`, `TargetDrift`, `Blocked`, `Timeout`, `Cancelled`, `ResourceError`, `ProtocolError`, `InternalError`. Catch the class or branch on `error.kind`, never on the message. `error.retryable` says whether repeating the call is worth it.
+Every failure raises a subclass of `iamaka.IamakaError`: `BadInput`, `Unsupported`, `TargetDrift`, `Blocked`, `Timeout`, `Cancelled`, `ResourceError`, `ProtocolError`, `InternalError`. Catch the class or branch on `error.kind`, never on the message. `error.retryable` says whether repeating the call is worth it.
 
 ## Sidecar output and diagnostics
 
-The sidecar logs to its own stderr, which is discarded by default. Pass `stderr="inherit"` to `open`, or set `WRE_STDERR=inherit`, to see it.
+The sidecar logs to its own stderr, which is discarded by default. Pass `stderr="inherit"` to `open`, or set `IAMAKA_STDERR=inherit`, to see it.
 
-A failing call writes a diagnostic report and puts its path in `error.detail["diagnostics"]`. `WRE_DIAG=always` records every call, `WRE_DIAG=off` records none, and `client.diagnose(True)` writes one on demand. Send that file with a bug report.
+A failing call writes a diagnostic report and puts its path in `error.detail["diagnostics"]`. `IAMAKA_DIAG=always` records every call, `IAMAKA_DIAG=off` records none, and `client.diagnose(True)` writes one on demand. Send that file with a bug report.
 
 ## Pinned build
 

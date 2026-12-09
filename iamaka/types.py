@@ -1,38 +1,120 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional, TypedDict
+from dataclasses import asdict, dataclass, field
+from enum import Enum
+from typing import Any, Dict, List, Optional
 
-class AkamaiConfig(TypedDict, total=False):
-    page_url: Optional[str]
-    profile: Optional[str]
-    random_profile: bool
-    random_machine: bool
-    proxy: Optional[str]
-    fingerprint: Optional[str]
-    user_agent: Optional[str]
-    wait_ms: int
-    init_cost_ms: int
-    friction_ms: float
-    script_rate: float
-    behaviour: bool
-    pixel: bool
-    keep_payloads: bool
-    prelude: Optional[str]
-    load_posts_ms: float
-    warp: float
-    typed: str
-    live_xhr: bool
-    wire_pace: bool
-    rounds: int
-    timeout_ms: int
-    seed: Optional[int]
-    workers: int
-    max_attempts: int
 
-class InfoInput(TypedDict):
-    pass
+class AbckState(str, Enum):
+    NONE = "none"
+    VALIDATED = "validated"
+    UNVALIDATED = "unvalidated"
+    UNKNOWN = "unknown"
 
-class Info(TypedDict):
+    @classmethod
+    def _missing_(cls, value: object) -> "AbckState":
+        return cls.UNKNOWN
+
+
+@dataclass
+class Abck:
+    token: str = ""
+    status: str = ""
+    fields: List[str] = field(default_factory=list)
+    validated: bool = False
+    rejected: bool = False
+    challenges: List[str] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Abck":
+        return cls(
+            token=data.get("token", ""),
+            status=data.get("status", ""),
+            fields=data.get("fields") or [],
+            validated=data.get("validated", False),
+            rejected=data.get("rejected", False),
+            challenges=data.get("challenges") or [],
+        )
+
+
+@dataclass
+class BmSz:
+    token: str = ""
+    blob: str = ""
+    fields: List[str] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "BmSz":
+        return cls(
+            token=data.get("token", ""),
+            blob=data.get("blob", ""),
+            fields=data.get("fields") or [],
+        )
+
+
+@dataclass
+class CookiesSummary:
+    present: List[str] = field(default_factory=list)
+    abck: Optional[Abck] = None
+    bm_sz: Optional[BmSz] = None
+    sec_cpt: Optional[Any] = None
+    state: AbckState = AbckState.NONE
+    challenged: bool = False
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "CookiesSummary":
+        abck_data = data.get("abck")
+        bm_sz_data = data.get("bm_sz")
+        return cls(
+            present=data.get("present") or [],
+            abck=Abck.from_dict(abck_data) if abck_data is not None else None,
+            bm_sz=BmSz.from_dict(bm_sz_data) if bm_sz_data is not None else None,
+            sec_cpt=data.get("sec_cpt"),
+            state=AbckState(data.get("state", "none")),
+            challenged=data.get("challenged", False),
+        )
+
+
+@dataclass
+class AkamaiConfig:
+    page_url: Optional[str] = None
+    profile: Optional[str] = None
+    random_profile: Optional[bool] = None
+    random_machine: Optional[bool] = None
+    proxy: Optional[str] = None
+    fingerprint: Optional[str] = None
+    user_agent: Optional[str] = None
+    wait_ms: Optional[int] = None
+    init_cost_ms: Optional[int] = None
+    friction_ms: Optional[float] = None
+    script_rate: Optional[float] = None
+    behaviour: Optional[bool] = None
+    pixel: Optional[bool] = None
+    keep_payloads: Optional[bool] = None
+    prelude: Optional[str] = None
+    load_posts_ms: Optional[float] = None
+    warp: Optional[float] = None
+    typed: Optional[str] = None
+    live_xhr: Optional[bool] = None
+    wire_pace: Optional[bool] = None
+    rounds: Optional[int] = None
+    timeout_ms: Optional[int] = None
+    seed: Optional[int] = None
+    workers: Optional[int] = None
+    max_attempts: Optional[int] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
+
+
+@dataclass
+class InfoInput:
+    def to_dict(self) -> Dict[str, Any]:
+        return {}
+
+
+@dataclass
+class Info:
     target: str
     version: str
     profile: str
@@ -41,10 +123,29 @@ class Info(TypedDict):
     fingerprint: str
     open: bool
 
-class DiscoverInput(TypedDict, total=False):
-    url: Optional[str]
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Info":
+        return cls(
+            target=data.get("target", ""),
+            version=data.get("version", ""),
+            profile=data.get("profile", ""),
+            profiles=data.get("profiles") or [],
+            user_agent=data.get("user_agent", ""),
+            fingerprint=data.get("fingerprint", ""),
+            open=data.get("open", False),
+        )
 
-class Discovered(TypedDict):
+
+@dataclass
+class DiscoverInput:
+    url: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
+
+
+@dataclass
+class Discovered:
     url: str
     status: int
     protected: bool
@@ -52,54 +153,117 @@ class Discovered(TypedDict):
     cookies: Any
     set_cookie: List[str]
 
-class SolveInput(TypedDict, total=False):
-    url: Optional[str]
-    rounds: Optional[int]
-    wait_ms: Optional[int]
-    post: Optional[bool]
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Discovered":
+        return cls(
+            url=data.get("url", ""),
+            status=data.get("status", 0),
+            protected=data.get("protected", False),
+            surface=data.get("surface"),
+            cookies=data.get("cookies"),
+            set_cookie=data.get("set_cookie") or [],
+        )
 
-class SolvedRequired(TypedDict):
+
+@dataclass
+class SolveInput:
+    url: Optional[str] = None
+    rounds: Optional[int] = None
+    wait_ms: Optional[int] = None
+    post: Optional[bool] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
+
+
+@dataclass
+class Solved:
     url: str
     posts: Any
     cookies: Any
     challenge: Any
     run: Any
+    telemetry: Optional[str] = None
+    payload: Optional[str] = None
+    endpoint: Optional[str] = None
 
-class Solved(SolvedRequired, total=False):
-    telemetry: Optional[str]
-    payload: Optional[str]
-    endpoint: Optional[str]
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Solved":
+        return cls(
+            url=data.get("url", ""),
+            posts=data.get("posts"),
+            cookies=data.get("cookies"),
+            challenge=data.get("challenge"),
+            run=data.get("run"),
+            telemetry=data.get("telemetry"),
+            payload=data.get("payload"),
+            endpoint=data.get("endpoint"),
+        )
 
-class PayloadInput(TypedDict, total=False):
-    nudge_ms: Optional[int]
 
-class Payload(TypedDict, total=False):
-    telemetry: Optional[str]
-    payload: Optional[str]
-    endpoint: Optional[str]
+@dataclass
+class PayloadInput:
+    nudge_ms: Optional[int] = None
 
-class PostInput(TypedDict, total=False):
-    payload: Optional[str]
-    endpoint: Optional[str]
-    rounds: Optional[int]
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
 
-class Posted(TypedDict):
+
+@dataclass
+class Payload:
+    telemetry: Optional[str] = None
+    payload: Optional[str] = None
+    endpoint: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Payload":
+        return cls(
+            telemetry=data.get("telemetry"),
+            payload=data.get("payload"),
+            endpoint=data.get("endpoint"),
+        )
+
+
+@dataclass
+class PostInput:
+    payload: Optional[str] = None
+    endpoint: Optional[str] = None
+    rounds: Optional[int] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
+
+
+@dataclass
+class Posted:
     posts: Any
     cookies: Any
 
-class RequestInputRequired(TypedDict):
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Posted":
+        return cls(
+            posts=data.get("posts"),
+            cookies=data.get("cookies"),
+        )
+
+
+@dataclass
+class RequestInput:
     url: str
+    method: Optional[str] = None
+    headers: Optional[Dict[str, str]] = None
+    body: Optional[str] = None
+    telemetry: Optional[bool] = None
+    form: Optional[Dict[str, str]] = None
+    json: Optional[Any] = None
+    kind: Optional[str] = None
 
-class RequestInput(RequestInputRequired, total=False):
-    method: Optional[str]
-    headers: Optional[Dict[str, str]]
-    body: Optional[str]
-    telemetry: Optional[bool]
-    form: Optional[Dict[str, str]]
-    json: Optional[Any]
-    kind: Optional[str]
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
 
-class Answered(TypedDict):
+
+@dataclass
+class Answered:
     status: int
     url: str
     headers: Any
@@ -107,45 +271,107 @@ class Answered(TypedDict):
     cookies: Any
     refused: bool
 
-class RelayInputRequired(TypedDict):
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Answered":
+        return cls(
+            status=data.get("status", 0),
+            url=data.get("url", ""),
+            headers=data.get("headers"),
+            body=data.get("body", ""),
+            cookies=data.get("cookies"),
+            refused=data.get("refused", False),
+        )
+
+
+@dataclass
+class RelayInput:
     url: str
+    method: Optional[str] = None
+    headers: Optional[Any] = None
+    body_b64: Optional[str] = None
 
-class RelayInput(RelayInputRequired, total=False):
-    method: Optional[str]
-    headers: Optional[Any]
-    body_b64: Optional[str]
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
 
-class Relayed(TypedDict):
+
+@dataclass
+class Relayed:
     status: int
     url: str
     headers: Any
     body_b64: str
     cookies: Any
 
-class PageInput(TypedDict):
-    pass
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Relayed":
+        return cls(
+            status=data.get("status", 0),
+            url=data.get("url", ""),
+            headers=data.get("headers"),
+            body_b64=data.get("body_b64", ""),
+            cookies=data.get("cookies"),
+        )
 
-class PageState(TypedDict):
+
+@dataclass
+class PageInput:
+    def to_dict(self) -> Dict[str, Any]:
+        return {}
+
+
+@dataclass
+class PageState:
     url: str
     html: str
     fields: Dict[str, str]
     bytes: int
 
-class CookiesInput(TypedDict, total=False):
-    set: Optional[str]
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "PageState":
+        return cls(
+            url=data.get("url", ""),
+            html=data.get("html", ""),
+            fields=data.get("fields") or {},
+            bytes=data.get("bytes", 0),
+        )
 
-class Cookies(TypedDict):
+
+@dataclass
+class CookiesInput:
+    set: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
+
+
+@dataclass
+class Cookies:
     header: str
     summary: Any
     names: List[str]
 
-class PowInput(TypedDict, total=False):
-    abck: Optional[str]
-    challenge: Optional[str]
-    start_ts: Optional[int]
-    rounds: Optional[int]
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Cookies":
+        return cls(
+            header=data.get("header", ""),
+            summary=data.get("summary"),
+            names=data.get("names") or [],
+        )
 
-class PowAnswer(TypedDict):
+
+@dataclass
+class PowInput:
+    abck: Optional[str] = None
+    challenge: Optional[str] = None
+    start_ts: Optional[int] = None
+    rounds: Optional[int] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
+
+
+@dataclass
+class PowAnswer:
     challenge: Any
     prefix: str
     nonces: List[str]
@@ -153,36 +379,140 @@ class PowAnswer(TypedDict):
     elapsed_ms: List[int]
     answer: str
 
-class PixelInput(TypedDict):
-    pass
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "PowAnswer":
+        return cls(
+            challenge=data.get("challenge"),
+            prefix=data.get("prefix", ""),
+            nonces=data.get("nonces") or [],
+            attempts=data.get("attempts") or [],
+            elapsed_ms=data.get("elapsed_ms") or [],
+            answer=data.get("answer", ""),
+        )
 
-class Pixel(TypedDict):
+
+@dataclass
+class PixelInput:
+    def to_dict(self) -> Dict[str, Any]:
+        return {}
+
+
+@dataclass
+class Pixel:
     pixel: Any
 
-class ScriptInput(TypedDict):
-    pass
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Pixel":
+        return cls(pixel=data.get("pixel"))
 
-class Script(TypedDict):
+
+@dataclass
+class ScriptInput:
+    def to_dict(self) -> Dict[str, Any]:
+        return {}
+
+
+@dataclass
+class Script:
     url: str
     bytes: int
     source: str
 
-class EvalInputRequired(TypedDict):
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Script":
+        return cls(
+            url=data.get("url", ""),
+            bytes=data.get("bytes", 0),
+            source=data.get("source", ""),
+        )
+
+
+@dataclass
+class EvalInput:
     expression: str
+    nudge_ms: Optional[int] = None
 
-class EvalInput(EvalInputRequired, total=False):
-    nudge_ms: Optional[int]
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
 
-class EvaluatedRequired(TypedDict):
+
+@dataclass
+class Evaluated:
     value: Any
+    error: Optional[str] = None
 
-class Evaluated(EvaluatedRequired, total=False):
-    error: Optional[str]
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Evaluated":
+        return cls(
+            value=data.get("value"),
+            error=data.get("error"),
+        )
 
-class ResetInput(TypedDict, total=False):
-    cookies: Optional[bool]
 
-class Reset(TypedDict):
+@dataclass
+class ResetInput:
+    cookies: Optional[bool] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return _input_to_dict(self)
+
+
+@dataclass
+class Reset:
     open: bool
 
-__all__ = ["AkamaiConfig", "InfoInput", "Info", "DiscoverInput", "Discovered", "SolveInput", "Solved", "PayloadInput", "Payload", "PostInput", "Posted", "RequestInput", "Answered", "RelayInput", "Relayed", "PageInput", "PageState", "CookiesInput", "Cookies", "PowInput", "PowAnswer", "PixelInput", "Pixel", "ScriptInput", "Script", "EvalInput", "Evaluated", "ResetInput", "Reset"]
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Reset":
+        return cls(open=data.get("open", False))
+
+
+def _input_to_dict(instance: Any) -> Dict[str, Any]:
+    """Convert an Input dataclass into a dict, dropping ``None`` fields and
+    unwrapping Enum values, so the server falls back to its own defaults for
+    anything the caller did not set."""
+    raw = asdict(instance)
+    result: Dict[str, Any] = {}
+    for key, value in raw.items():
+        if value is None:
+            continue
+        if isinstance(value, Enum):
+            value = value.value
+        result[key] = value
+    return result
+
+
+__all__ = [
+    "AkamaiConfig",
+    "InfoInput",
+    "Info",
+    "DiscoverInput",
+    "Discovered",
+    "SolveInput",
+    "Solved",
+    "PayloadInput",
+    "Payload",
+    "PostInput",
+    "Posted",
+    "RequestInput",
+    "Answered",
+    "RelayInput",
+    "Relayed",
+    "PageInput",
+    "PageState",
+    "CookiesInput",
+    "Cookies",
+    "PowInput",
+    "PowAnswer",
+    "PixelInput",
+    "Pixel",
+    "ScriptInput",
+    "Script",
+    "EvalInput",
+    "Evaluated",
+    "ResetInput",
+    "Reset",
+    "AbckState",
+    "Abck",
+    "BmSz",
+    "CookiesSummary",
+]

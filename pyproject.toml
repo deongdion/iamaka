@@ -8,15 +8,16 @@ version = "3.1.1"
 description = "Runs an Akamai Bot Manager sensor headlessly and carries the session it produces (renamed client for the akamai target of proofofbots/web-re-toolkit)"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-dependencies = ["wre-runtime>=3.1.1"]
+dependencies = []
 
 [project.urls]
 Repository = "https://github.com/deongdion/iamaka"
 Upstream = "https://github.com/proofofbots/web-re-toolkit"
 
 [tool.setuptools]
-packages = ["iamaka"]
+packages = ["iamaka", "iamaka._runtime"]
 include-package-data = true
 
 [tool.setuptools.package-data]
 "iamaka" = ["py.typed", "bin/*/*"]
+"iamaka._runtime" = ["py.typed"]

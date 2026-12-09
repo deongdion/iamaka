@@ -2,7 +2,7 @@ import os
 
 from setuptools import setup
 
-PLAT = os.environ.get("WRE_WHEEL_PLATFORM")
+PLAT = os.environ.get("IAMAKA_WHEEL_PLATFORM")
 
 cmdclass = {}
 
@@ -23,7 +23,7 @@ if PLAT:
     cmdclass["bdist_wheel"] = PlatformWheel
 
 setup(
-    packages=["iamaka"],
-    package_data={"iamaka": ["py.typed", "bin/*/*"]},
+    packages=["iamaka", "iamaka._runtime"],
+    package_data={"iamaka": ["py.typed", "bin/*/*"], "iamaka._runtime": ["py.typed"]},
     cmdclass=cmdclass,
 )
