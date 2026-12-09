@@ -66,47 +66,47 @@ class AkamaiClient:
         session = sidecar.open(TARGET, _params(config))
         return cls(sidecar, session, owned=False)
 
-    def info(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("info", {}, deadline=deadline, on_event=on_event)
+    def info(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Info":
+        return Info.from_dict(self.session.call("info", {}, deadline=deadline, on_event=on_event))
 
-    def discover(self, params: Union["DiscoverInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("discover", _params(params), deadline=deadline, on_event=on_event)
+    def discover(self, params: Union["DiscoverInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Discovered":
+        return Discovered.from_dict(self.session.call("discover", _params(params), deadline=deadline, on_event=on_event))
 
-    def solve(self, params: Union["SolveInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("solve", _params(params), deadline=deadline, on_event=on_event)
+    def solve(self, params: Union["SolveInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Solved":
+        return Solved.from_dict(self.session.call("solve", _params(params), deadline=deadline, on_event=on_event))
 
-    def payload(self, params: Union["PayloadInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("payload", _params(params), deadline=deadline, on_event=on_event)
+    def payload(self, params: Union["PayloadInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Payload":
+        return Payload.from_dict(self.session.call("payload", _params(params), deadline=deadline, on_event=on_event))
 
-    def post(self, params: Union["PostInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("post", _params(params), deadline=deadline, on_event=on_event)
+    def post(self, params: Union["PostInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Posted":
+        return Posted.from_dict(self.session.call("post", _params(params), deadline=deadline, on_event=on_event))
 
-    def request(self, params: Union["RequestInput", Dict[str, Any]], deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("request", _params(params), deadline=deadline, on_event=on_event)
+    def request(self, params: Union["RequestInput", Dict[str, Any]], deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Answered":
+        return Answered.from_dict(self.session.call("request", _params(params), deadline=deadline, on_event=on_event))
 
-    def relay(self, params: Union["RelayInput", Dict[str, Any]], deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("relay", _params(params), deadline=deadline, on_event=on_event)
+    def relay(self, params: Union["RelayInput", Dict[str, Any]], deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Relayed":
+        return Relayed.from_dict(self.session.call("relay", _params(params), deadline=deadline, on_event=on_event))
 
-    def page(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("page", {}, deadline=deadline, on_event=on_event)
+    def page(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "PageState":
+        return PageState.from_dict(self.session.call("page", {}, deadline=deadline, on_event=on_event))
 
-    def cookies(self, params: Union["CookiesInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("cookies", _params(params), deadline=deadline, on_event=on_event)
+    def cookies(self, params: Union["CookiesInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Cookies":
+        return Cookies.from_dict(self.session.call("cookies", _params(params), deadline=deadline, on_event=on_event))
 
-    def pow(self, params: Union["PowInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("pow", _params(params), deadline=deadline, on_event=on_event)
+    def pow(self, params: Union["PowInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "PowAnswer":
+        return PowAnswer.from_dict(self.session.call("pow", _params(params), deadline=deadline, on_event=on_event))
 
-    def pixel(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("pixel", {}, deadline=deadline, on_event=on_event)
+    def pixel(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Pixel":
+        return Pixel.from_dict(self.session.call("pixel", {}, deadline=deadline, on_event=on_event))
 
-    def script(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("script", {}, deadline=deadline, on_event=on_event)
+    def script(self, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Script":
+        return Script.from_dict(self.session.call("script", {}, deadline=deadline, on_event=on_event))
 
-    def eval(self, params: Union["EvalInput", Dict[str, Any]], deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("eval", _params(params), deadline=deadline, on_event=on_event)
+    def eval(self, params: Union["EvalInput", Dict[str, Any]], deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Evaluated":
+        return Evaluated.from_dict(self.session.call("eval", _params(params), deadline=deadline, on_event=on_event))
 
-    def reset(self, params: Union["ResetInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> Dict[str, Any]:
-        return self.session.call("reset", _params(params), deadline=deadline, on_event=on_event)
+    def reset(self, params: Union["ResetInput", Dict[str, Any], None] = None, deadline: Optional[float] = None, on_event: Optional[Callable[[int, str, dict], None]] = None) -> "Reset":
+        return Reset.from_dict(self.session.call("reset", _params(params), deadline=deadline, on_event=on_event))
 
     def warmup(self) -> Any:
         return self.session.warmup()

@@ -76,6 +76,88 @@ class CookiesSummary:
 
 
 @dataclass
+class ScriptRef:
+    kind: str = ""
+    url: str = ""
+    name: str = ""
+    generation: int = 0
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "ScriptRef":
+        return cls(
+            kind=data.get("kind", ""),
+            url=data.get("url", ""),
+            name=data.get("name", ""),
+            generation=data.get("generation", 0),
+        )
+
+
+@dataclass
+class SurfaceFlags:
+    force_secure: bool = False
+    bot_manager: bool = False
+    proof_of_work: bool = False
+    ip_reputation: bool = False
+    akid: bool = False
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "SurfaceFlags":
+        return cls(
+            force_secure=data.get("force_secure", False),
+            bot_manager=data.get("bot_manager", False),
+            proof_of_work=data.get("proof_of_work", False),
+            ip_reputation=data.get("ip_reputation", False),
+            akid=data.get("akid", False),
+        )
+
+
+@dataclass
+class SurfaceConfig:
+    segment: str = ""
+    from_host: bool = False
+    bits: str = ""
+    flags: SurfaceFlags = field(default_factory=SurfaceFlags)
+    note: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "SurfaceConfig":
+        flags_data = data.get("flags")
+        return cls(
+            segment=data.get("segment", ""),
+            from_host=data.get("from_host", False),
+            bits=data.get("bits", ""),
+            flags=SurfaceFlags.from_dict(flags_data) if flags_data is not None else SurfaceFlags(),
+            note=data.get("note"),
+        )
+
+
+@dataclass
+class Surface:
+    sensor: Optional[ScriptRef] = None
+    pixel_client: Optional[ScriptRef] = None
+    pixel_post: Optional[Any] = None
+    baza: Optional[Any] = None
+    config: Optional[SurfaceConfig] = None
+    scripts: List[ScriptRef] = field(default_factory=list)
+    challenge_page: bool = False
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Surface":
+        sensor_data = data.get("sensor")
+        pixel_client_data = data.get("pixel_client")
+        config_data = data.get("config")
+        return cls(
+            sensor=ScriptRef.from_dict(sensor_data) if sensor_data is not None else None,
+            pixel_client=ScriptRef.from_dict(pixel_client_data) if pixel_client_data is not None else None,
+            pixel_post=data.get("pixel_post"),
+            baza=data.get("baza"),
+            config=SurfaceConfig.from_dict(config_data) if config_data is not None else None,
+            scripts=[ScriptRef.from_dict(entry) for entry in (data.get("scripts") or [])],
+            challenge_page=data.get("challenge_page", False),
+        )
+
+
+@dataclass
 class AkamaiConfig:
     page_url: Optional[str] = None
     profile: Optional[str] = None
@@ -149,18 +231,19 @@ class Discovered:
     url: str
     status: int
     protected: bool
-    surface: Any
-    cookies: Any
+    surface: Optional[Surface]
+    cookies: CookiesSummary
     set_cookie: List[str]
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Discovered":
+        surface_data = data.get("surface")
         return cls(
             url=data.get("url", ""),
             status=data.get("status", 0),
             protected=data.get("protected", False),
-            surface=data.get("surface"),
-            cookies=data.get("cookies"),
+            surface=Surface.from_dict(surface_data) if surface_data is not None else None,
+            cookies=CookiesSummary.from_dict(data.get("cookies") or {}),
             set_cookie=data.get("set_cookie") or [],
         )
 
@@ -180,7 +263,7 @@ class SolveInput:
 class Solved:
     url: str
     posts: Any
-    cookies: Any
+    cookies: CookiesSummary
     challenge: Any
     run: Any
     telemetry: Optional[str] = None
@@ -192,7 +275,7 @@ class Solved:
         return cls(
             url=data.get("url", ""),
             posts=data.get("posts"),
-            cookies=data.get("cookies"),
+            cookies=CookiesSummary.from_dict(data.get("cookies") or {}),
             challenge=data.get("challenge"),
             run=data.get("run"),
             telemetry=data.get("telemetry"),
@@ -237,13 +320,13 @@ class PostInput:
 @dataclass
 class Posted:
     posts: Any
-    cookies: Any
+    cookies: CookiesSummary
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Posted":
         return cls(
             posts=data.get("posts"),
-            cookies=data.get("cookies"),
+            cookies=CookiesSummary.from_dict(data.get("cookies") or {}),
         )
 
 
@@ -268,7 +351,7 @@ class Answered:
     url: str
     headers: Any
     body: str
-    cookies: Any
+    cookies: CookiesSummary
     refused: bool
 
     @classmethod
@@ -278,7 +361,7 @@ class Answered:
             url=data.get("url", ""),
             headers=data.get("headers"),
             body=data.get("body", ""),
-            cookies=data.get("cookies"),
+            cookies=CookiesSummary.from_dict(data.get("cookies") or {}),
             refused=data.get("refused", False),
         )
 
@@ -300,7 +383,7 @@ class Relayed:
     url: str
     headers: Any
     body_b64: str
-    cookies: Any
+    cookies: CookiesSummary
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Relayed":
@@ -309,7 +392,7 @@ class Relayed:
             url=data.get("url", ""),
             headers=data.get("headers"),
             body_b64=data.get("body_b64", ""),
-            cookies=data.get("cookies"),
+            cookies=CookiesSummary.from_dict(data.get("cookies") or {}),
         )
 
 
@@ -347,14 +430,14 @@ class CookiesInput:
 @dataclass
 class Cookies:
     header: str
-    summary: Any
+    summary: CookiesSummary
     names: List[str]
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "Cookies":
         return cls(
             header=data.get("header", ""),
-            summary=data.get("summary"),
+            summary=CookiesSummary.from_dict(data.get("summary") or {}),
             names=data.get("names") or [],
         )
 
@@ -515,4 +598,8 @@ __all__ = [
     "Abck",
     "BmSz",
     "CookiesSummary",
+    "ScriptRef",
+    "SurfaceFlags",
+    "SurfaceConfig",
+    "Surface",
 ]
