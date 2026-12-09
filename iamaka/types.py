@@ -161,7 +161,7 @@ class Surface:
 class AkamaiConfig:
     page_url: Optional[str] = None
     profile: Optional[str] = None
-    random_profile: Optional[bool] = None
+    random_profile: Optional[bool] = True
     random_machine: Optional[bool] = None
     proxy: Optional[str] = None
     fingerprint: Optional[str] = None
