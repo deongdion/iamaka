@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iamaka"
+version = "3.1.1"
+description = "Runs an Akamai Bot Manager sensor headlessly and carries the session it produces (renamed client for the akamai target of proofofbots/web-re-toolkit)"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = ["wre-runtime>=3.1.1"]
+
+[project.urls]
+Repository = "https://github.com/deongdion/iamaka"
+Upstream = "https://github.com/proofofbots/web-re-toolkit"
+
+[tool.setuptools]
+packages = ["iamaka"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+"iamaka" = ["py.typed", "bin/*/*"]
