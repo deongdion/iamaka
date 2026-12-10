@@ -6,9 +6,9 @@ from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Union
 import shutil
 
 from ._runtime import Session, Sidecar, Unsupported, IamakaError, connect, current_triple, resolve_binary
-from ._runtime.binary import cache_root
+from ._runtime.binary import cache_root, cached_binary, download_binary, binary_name
 
-from ._meta import BINARY_VERSION, BUNDLE, CLIENT_VERSION, SCHEMA_HASH, SHA256, TARGET
+from ._meta import BINARY_VERSION, BUNDLE, CLIENT_VERSION, RELEASE_REPO, RELEASE_TAG, SCHEMA_HASH, SHA256, TARGET
 from .types import *
 from . import types as _types
 
@@ -25,15 +25,33 @@ def _params(value: Any) -> Dict[str, Any]:
     return dict(value)
 
 def binary_path() -> str:
+    """client 바이너리 경로. 해석 순서:
+    1) IAMAKA_BINARY 환경변수(직접 지정)
+    2) 패키지에 번들된 bin/<triple>/client (보통 없음 — 저장소에 커밋 안 함)
+    3) 캐시에 이미 받아 둔 것
+    4) GitHub 릴리스에서 자기 플랫폼용을 내려받아 캐시(첫 실행 1회, 네트워크 필요)
+    """
     if os.environ.get("IAMAKA_BINARY"):
         return resolve_binary()
 
     triple = current_triple()
-    digest = SHA256.get(triple)
-    if digest is None:
-        raise Unsupported("this package ships no binary for " + triple + ", set IAMAKA_BINARY to a client binary you built")
 
-    return resolve_binary(package_dir=os.path.dirname(__file__), sha256=digest)
+    # 2) 패키지 번들(혹시 함께 배포했다면)
+    bundled = os.path.join(os.path.dirname(__file__), "bin", triple, binary_name(triple))
+    if os.path.isfile(bundled):
+        digest = SHA256.get(triple)
+        if digest is not None:
+            from ._runtime.binary import verify_sha256
+            verify_sha256(bundled, digest)
+        return bundled
+
+    # 3) 이미 받아 둔 캐시
+    cached = cached_binary(triple)
+    if os.path.isfile(cached):
+        return cached
+
+    # 4) 릴리스에서 다운로드(첫 실행 1회)
+    return download_binary(triple, RELEASE_REPO, RELEASE_TAG)
 
 
 # A profile library ships inside the package (iamaka/_workspace/profiles/,

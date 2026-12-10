@@ -1,0 +1,114 @@
+name: release-binaries
+
+# iamaka 의 client 바이너리를 플랫폼별로 빌드해 GitHub 릴리스에 올린다.
+# 소스는 공개 저장소 proofofbots/web-re-toolkit 의 wre-clientd 크레이트(bin 이름: wred).
+# 빌드 결과 wred[.exe] 를 client-<triple>[.exe] 로 바꿔 올리고, SHA256SUMS 로 무결성 검증용 매니페스트를 만든다.
+# 파이썬 패키지(iamaka)는 첫 실행 때 이 릴리스에서 자기 플랫폼용을 내려받는다(_runtime/binary.py).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "릴리스 태그(_meta.py 의 RELEASE_TAG 와 같게)"
+        default: "binaries-v0.1.0"
+        required: true
+      toolkit_ref:
+        description: "web-re-toolkit 체크아웃 ref(브랜치/태그/커밋)"
+        default: "main"
+        required: true
+
+permissions:
+  contents: write   # 릴리스 생성/자산 업로드
+
+env:
+  SOURCE_REPO: proofofbots/web-re-toolkit
+  BIN: wred   # crates/wre-clientd 의 [[bin]] name
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            triple: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            triple: x86_64-pc-windows-msvc
+          - os: macos-13           # Intel
+            triple: x86_64-apple-darwin
+          - os: macos-14           # Apple Silicon
+            triple: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: 소스 체크아웃(web-re-toolkit)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SOURCE_REPO }}
+          ref: ${{ github.event.inputs.toolkit_ref }}
+
+      - name: Rust 설치(stable, edition 2024 지원)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.triple }}
+
+      - name: BoringSSL 빌드 의존성(Windows)
+        if: runner.os == 'Windows'
+        run: choco install -y nasm strawberryperl
+
+      - name: BoringSSL 빌드 의존성(Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake nasm
+
+      - name: BoringSSL 빌드 의존성(macOS)
+        if: runner.os == 'macOS'
+        run: brew install cmake nasm || true
+
+      - name: 빌드(wred, release)
+        run: cargo build --release --bin ${{ env.BIN }} --target ${{ matrix.triple }}
+
+      - name: client-<triple> 로 이름 변경
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp "target/${{ matrix.triple }}/release/${BIN}.exe" "dist/client-${{ matrix.triple }}.exe"
+          else
+            cp "target/${{ matrix.triple }}/release/${BIN}" "dist/client-${{ matrix.triple }}"
+          fi
+
+      - name: 자산 업로드(artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.triple }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: 모든 플랫폼 자산 수집
+        uses: actions/download-artifact@v4
+        with:
+          path: staging
+
+      - name: 한 폴더로 모으고 SHA256SUMS 생성
+        run: |
+          mkdir -p dist
+          find staging -type f -exec cp {} dist/ \;
+          cd dist
+          sha256sum client-* > SHA256SUMS
+          echo "=== 올릴 자산 ===" && ls -la && cat SHA256SUMS
+
+      - name: 릴리스 생성/갱신 + 업로드
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* -R "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" dist/* -R "${{ github.repository }}" \
+              --title "iamaka client binaries $TAG" \
+              --notes "플랫폼별 client 바이너리. iamaka 가 첫 실행 때 자동으로 내려받는다. SHA256SUMS 로 검증."
+          fi
